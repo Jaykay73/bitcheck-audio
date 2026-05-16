@@ -57,9 +57,13 @@ async def test_verify_audio_valid_wav():
     assert response.status_code == 200
     data = response.json()
     assert data["service"] == "BitCheck"
-    assert data["status"] == "completed"
+    assert data["status"] in ("completed", "completed_with_warnings")
     assert data["file_validation"]["valid"] is True
     assert len(data["input"]["sha256"]) == 64
+    # Model is not available during tests; the endpoint must still return 200
+    assert "model_analysis" in data
+    assert "trust" in data
+    assert "limitations" in data
 
 
 @pytest.mark.asyncio
