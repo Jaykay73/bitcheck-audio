@@ -1,6 +1,8 @@
 import logging
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from app.config import (
     APP_NAME,
@@ -75,3 +77,29 @@ async def health():
         "max_audio_duration_seconds": MAX_AUDIO_DURATION_SECONDS,
         "target_sample_rate": TARGET_SAMPLE_RATE,
     }
+
+
+SAFE_MEDIA_TYPES = {
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".json": "application/json",
+}
+
+
+@app.get("/outputs/{filename}")
+async def serve_output(filename: str):
+    """Serve generated output files safely, preventing path traversal."""
+    safe_name = Path(filename).name
+    if safe_name != filename or safe_name in (".", ".."):
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+
+    file_path = OUTPUT_DIR / safe_name
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="File not found.")
+
+    ext = file_path.suffix.lower()
+    media_type = SAFE_MEDIA_TYPES.get(ext, "application/octet-stream")
+    return FileResponse(str(file_path), media_type=media_type)

@@ -86,3 +86,34 @@ async def test_verify_audio_empty_file():
     assert response.status_code == 400
     data = response.json()
     assert data["detail"]["error_type"] == "invalid_upload"
+
+
+@pytest.mark.asyncio
+async def test_outputs_missing_file_returns_404():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/outputs/nonexistent.wav")
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_outputs_path_traversal_rejected():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # URL-encoded path traversal: %2e%2e%2f = ../
+        response = await client.get("/outputs/%2e%2e%2fetc%2fpasswd")
+    # Should return 400 (invalid) or 404 (not found) — both are safe
+    assert response.status_code in (400, 404)
+
+
+@pytest.mark.asyncio
+async def test_outputs_valid_file_served():
+    from main import OUTPUT_DIR
+    out_path = OUTPUT_DIR / "test_out.wav"
+    out_path.write_bytes(_make_wav_bytes())
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/outputs/test_out.wav")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "audio/wav"
