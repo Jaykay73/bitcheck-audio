@@ -1,4 +1,3 @@
-import os
 import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,11 +8,11 @@ from app.config import (
     UPLOAD_DIR,
     OUTPUT_DIR,
     MODEL_DIR,
-    AUDIO_MODEL_PATH,
     MAX_AUDIO_DURATION_SECONDS,
     TARGET_SAMPLE_RATE,
     LOG_LEVEL,
 )
+from app.routes.verify_audio import router as verify_audio_router
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL.upper(), logging.INFO),
@@ -38,6 +37,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(verify_audio_router)
 
 
 def _check_ffmpeg() -> bool:
